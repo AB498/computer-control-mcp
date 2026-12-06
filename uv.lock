@@ -263,7 +263,7 @@ wheels = [
 
 [[package]]
 name = "computer-control-mcp"
-version = "0.3.17"
+version = "0.3.18"
 source = { editable = "." }
 dependencies = [
     { name = "fuzzywuzzy" },
