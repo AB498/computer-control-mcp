@@ -25,6 +25,7 @@ from .screen_overlay import (
     begin_ai_activity,
     prepare_for_screenshot,
     shutdown_overlay,
+    tr,
 )
 
 # --- Auto-install dependencies if needed ---
@@ -387,41 +388,76 @@ def _find_matching_window(
 def _overlay_action_hint(action_name: str, action: Dict[str, Any]) -> str:
     """Describe a batch action without exposing typed text or key contents."""
     if action_name in ("move", "move_mouse", "move_to"):
-        return f"Move mouse to ({action.get('x')}, {action.get('y')})"
+        return tr(
+            "hint_move_to",
+            x=action.get("x"),
+            y=action.get("y"),
+        )
     if action_name in ("move_rel", "move_relative"):
-        return "Move mouse"
+        return tr("hint_move_mouse")
     if action_name in ("curve", "move_curve", "path"):
         points = action.get("points", [])
-        return f"Move mouse along path ({len(points) if isinstance(points, list) else 0} points)"
+        return tr(
+            "hint_curve",
+            count=len(points) if isinstance(points, list) else 0,
+        )
     if action_name in ("click", "click_screen"):
         if action.get("x") is not None and action.get("y") is not None:
-            return f"Click screen ({action.get('x')}, {action.get('y')})"
-        return "Click mouse"
+            return tr(
+                "hint_click_at",
+                x=action.get("x"),
+                y=action.get("y"),
+            )
+        return tr("hint_click_mouse")
     if action_name in ("double_click", "doubleclick"):
-        return "Double-click mouse"
+        return tr("hint_double_click")
     if action_name in ("right_click", "rightclick"):
-        return "Right-click"
+        return tr("hint_right_click")
     if action_name in ("mouse_down", "mousedown", "down"):
-        return "Hold mouse button"
+        return tr("hint_press_mouse")
     if action_name in ("mouse_up", "mouseup", "up"):
-        return "Release mouse button"
+        return tr("hint_release_mouse")
     if action_name in ("drag", "drag_mouse", "drag_to"):
-        return f"Drag to ({action.get('to_x', action.get('x'))}, {action.get('to_y', action.get('y'))})"
+        return tr(
+            "hint_drag_to",
+            x=action.get("to_x", action.get("x")),
+            y=action.get("to_y", action.get("y")),
+        )
     if action_name == "scroll":
-        return f"Scroll {action.get('clicks', action.get('amount', 0))} clicks"
+        return tr(
+            "hint_scroll",
+            clicks=action.get("clicks", action.get("amount", 0)),
+        )
     if action_name in ("type", "type_text", "write"):
-        return f"Type text ({len(str(action.get('text', '')))} chars)"
+        return tr(
+            "hint_type_text",
+            count=len(str(action.get("text", ""))),
+        )
     if action_name in ("press", "press_keys", "key_press", "hotkey"):
-        return "Press keys"
+        return tr("hint_send_keys")
     if action_name in ("key_down", "keydown"):
-        return "Hold key"
+        return tr("hint_hold_key")
     if action_name in ("key_up", "keyup"):
-        return "Release key"
+        return tr("hint_release_key")
     if action_name in ("wait", "sleep", "wait_milliseconds", "delay"):
-        return "Waiting"
+        return tr("hint_wait")
     if action_name == "activate_window":
-        return f"Activate window: {action.get('title_pattern', action.get('title', ''))}"
-    return f"Execute action: {action_name}"
+        return tr(
+            "hint_activate_window",
+            title=action.get("title_pattern", action.get("title", "")),
+        )
+    return tr("hint_generic", action=action_name)
+
+
+def _overlay_button_name(button: str) -> str:
+    """Translate a mouse button name for the overlay."""
+    normalized = str(button).strip().lower()
+    key = {
+        "left": "button_left",
+        "right": "button_right",
+        "middle": "button_middle",
+    }.get(normalized)
+    return tr(key) if key else str(button)
 
 
 # --- MCP Function Handlers ---
@@ -431,7 +467,10 @@ def _overlay_action_hint(action_name: str, action: Dict[str, Any]) -> str:
 def click_screen(x: int, y: int) -> str:
     """Click at the specified screen coordinates."""
     try:
-        with ai_activity("Click screen", f"Coords ({x}, {y})"):
+        with ai_activity(
+            tr("click_screen"),
+            tr("coordinates", x=x, y=y),
+        ):
             pyautogui.click(x=x, y=y)
         return f"Successfully clicked at coordinates ({x}, {y})"
     except Exception as e:
@@ -456,7 +495,10 @@ def get_screen_size() -> Dict[str, Any]:
 def type_text(text: str) -> str:
     """Type the specified text at the current cursor position."""
     try:
-        with ai_activity("Type text", f"{len(text)} chars"):
+        with ai_activity(
+            tr("type_text"),
+            tr("character_count", count=len(text)),
+        ):
             pyautogui.typewrite(text)
         return f"Successfully typed text: {text}"
     except Exception as e:
@@ -486,7 +528,10 @@ def take_screenshot(
     Returns:
         Returns a single screenshot as MCP Image object. "content type image not supported" means preview isnt supported but Image object is there and returned successfully.
     """
-    activity = begin_ai_activity("Take screenshot", "Preparing clean screenshot without overlay")
+    activity = begin_ai_activity(
+        tr("capture_screen"),
+        tr("preparing_clean_capture"),
+    )
     try:
         all_windows = gw.getAllWindows()
 
@@ -622,7 +667,10 @@ def take_screenshot(
             log("Copying screenshot from temp to downloads")
             shutil.copy(filepath, get_downloads_dir())
 
-        activity.update("Screenshot captured", "Screen image returned to AI")
+        activity.update(
+            tr("screenshot_complete"),
+            tr("screen_returned"),
+        )
         return image  # MCP Image object
 
     except Exception as e:
@@ -703,7 +751,10 @@ def take_screenshot_with_ocr(
     Returns:
         Returns a list of UI elements as List[Tuple[List[List[int]], str, float]] where each tuple is [[4 corners of box], text, confidence], "content type image not supported" means preview isnt supported but Image object is there.
     """
-    activity = begin_ai_activity("Recognize screen text", "Preparing clean screenshot without overlay")
+    activity = begin_ai_activity(
+        tr("recognize_text"),
+        tr("preparing_clean_capture"),
+    )
     try:
         all_windows = gw.getAllWindows()
 
@@ -758,7 +809,10 @@ def take_screenshot_with_ocr(
                 log(f"Error taking screenshot of window: {str(e)}")
                 return f"Error taking screenshot of window: {str(e)}"
 
-        activity.update("Recognize screen text", "OCR is processing the screen")
+        activity.update(
+            tr("recognize_text"),
+            tr("ocr_processing"),
+        )
 
         # Create temp directory
         temp_dir = Path(tempfile.mkdtemp())
@@ -822,7 +876,10 @@ def take_screenshot_with_ocr(
         log(f"Found {len(zipped_results)} text items in OCR result.")
         # Use safe formatting for OCR results to prevent Unicode encoding errors
         log(f"First 5 items: {_safe_format_ocr_results(zipped_results[:5])}")
-        activity.update("OCR complete", f"Found {len(zipped_results)} text regions")
+        activity.update(
+            tr("recognition_complete"),
+            tr("text_regions_found", count=len(zipped_results)),
+        )
         return (
             ",\n".join([str(item) for item in zipped_results])
             if zipped_results
@@ -860,7 +917,10 @@ def move_mouse(
     try:
         actual_duration = duration if smooth else 0.0
         tween = pyautogui.easeInOutQuad if smooth else pyautogui.linear
-        with ai_activity("Move mouse", f"Coords ({x}, {y})"):
+        with ai_activity(
+            tr("move_mouse"),
+            tr("coordinates", x=x, y=y),
+        ):
             pyautogui.moveTo(x=x, y=y, duration=actual_duration, tween=tween)
         return f"Successfully moved mouse to coordinates ({x}, {y})"
     except Exception as e:
@@ -871,7 +931,13 @@ def move_mouse(
 def mouse_down(button: str = "left") -> str:
     """Hold down a mouse button ('left', 'right', 'middle')."""
     try:
-        with ai_activity("Hold mouse button", f"{button} button"):
+        with ai_activity(
+            tr("press_mouse"),
+            tr(
+                "mouse_button",
+                button=_overlay_button_name(button),
+            ),
+        ):
             pyautogui.mouseDown(button=button)
         return f"Held down {button} mouse button"
     except Exception as e:
@@ -882,7 +948,13 @@ def mouse_down(button: str = "left") -> str:
 def mouse_up(button: str = "left") -> str:
     """Release a mouse button ('left', 'right', 'middle')."""
     try:
-        with ai_activity("Release mouse button", f"{button} button"):
+        with ai_activity(
+            tr("release_mouse"),
+            tr(
+                "mouse_button",
+                button=_overlay_button_name(button),
+            ),
+        ):
             pyautogui.mouseUp(button=button)
         return f"Released {button} mouse button"
     except Exception as e:
@@ -908,7 +980,8 @@ async def drag_mouse(
     """
     try:
         with ai_activity(
-            "Drag mouse", f"({from_x}, {from_y}) → ({to_x}, {to_y})"
+            tr("drag_mouse"),
+            f"({from_x}, {from_y}) → ({to_x}, {to_y})",
         ):
             # First move to the starting position
             pyautogui.moveTo(x=from_x, y=from_y)
@@ -931,7 +1004,10 @@ from typing import Union, List
 def key_down(key: str) -> str:
     """Hold down a specific keyboard key until released."""
     try:
-        with ai_activity("Hold key", "AI is holding a key"):
+        with ai_activity(
+            tr("hold_key"),
+            tr("holding_key"),
+        ):
             pyautogui.keyDown(key)
         return f"Held down key: {key}"
     except Exception as e:
@@ -942,7 +1018,10 @@ def key_down(key: str) -> str:
 def key_up(key: str) -> str:
     """Release a specific keyboard key."""
     try:
-        with ai_activity("Release key", "AI is releasing a key"):
+        with ai_activity(
+            tr("release_key"),
+            tr("releasing_key"),
+        ):
             pyautogui.keyUp(key)
         return f"Released key: {key}"
     except Exception as e:
@@ -966,7 +1045,10 @@ def press_keys(keys: Union[str, List[Union[str, List[str]]]]) -> str:
         press_keys([["ctrl", "c"], ["alt", "tab"]])
     """
     try:
-        with ai_activity("Press keys", "AI is interacting with the active window"):
+        with ai_activity(
+            tr("send_keys"),
+            tr("operating_window"),
+        ):
             if isinstance(keys, str):
                 # Single key
                 pyautogui.press(keys)
@@ -1040,7 +1122,10 @@ def wait_milliseconds(milliseconds: int) -> str:
     try:
         import time
         seconds = milliseconds / 1000.0
-        with ai_activity("Waiting", f"{milliseconds} ms"):
+        with ai_activity(
+            tr("wait_response"),
+            tr("wait_milliseconds", milliseconds=milliseconds),
+        ):
             time.sleep(seconds)
         return f"Successfully waited for {milliseconds} milliseconds"
     except Exception as e:
@@ -1063,7 +1148,10 @@ def activate_window(
         Success or error message
     """
     try:
-        with ai_activity("Activate window", title_pattern):
+        with ai_activity(
+            tr("activate_window"),
+            title_pattern,
+        ):
             # Get all windows
             all_windows = gw.getAllWindows()
 
@@ -1154,7 +1242,8 @@ async def execute_actions(
     """
     ensure_interactive_desktop()
     activity = begin_ai_activity(
-        "Execute actions", f"{len(actions)} actions total"
+        tr("execute_automation"),
+        tr("action_count", count=len(actions)),
     )
     old_failsafe = pyautogui.FAILSAFE
     if failsafe is not None:
@@ -1192,7 +1281,7 @@ async def execute_actions(
 
             action_name = str(raw_action).strip().lower()
             activity.update(
-                "AI is controlling the computer",
+                tr("ai_operating"),
                 f"{idx + 1}/{len(actions)} · {_overlay_action_hint(action_name, act)}",
             )
 
